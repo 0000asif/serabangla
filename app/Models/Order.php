@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\Notifiable;
 
 class Order extends Model
 {
-    use HasFactory;
+    use HasFactory, Notifiable;
 
 
     protected $fillable = [
@@ -66,6 +67,16 @@ class Order extends Model
         'is_user_blocked', // ← নতুন ফিল্ড
 
     ];
+
+
+
+    public function routeNotificationForSlack()
+    {
+        return config('services.slack.webhook_url');
+    }
+
+
+
     public function customer()
     {
         return $this->belongsTo(Customer::class);

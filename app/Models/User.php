@@ -50,4 +50,11 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
     ];
+
+
+
+    public function routeNotificationForSlack()
+    {
+        return 'https://hooks.slack.com/services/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';
+    }
 }

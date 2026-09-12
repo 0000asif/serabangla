@@ -58,4 +58,10 @@ return [
         'enabled' => env('BD_COURIER_ENABLED', true),
     ],
 
+    'slack' => [
+        'webhook_url' => env('SLACK_WEBHOOK_URL'),
+        'channel' => env('SLACK_CHANNEL', '#orders'),
+        'enabled' => env('SLACK_ENABLED', true),
+    ],
+
 ];

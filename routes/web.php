@@ -16,6 +16,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPermissionController;
 use Illuminate\Support\Facades\Route;
 use App\Models\Customer;
+use App\Models\Order;
 
 // ============================================
 // ✅ ব্লক ইউজার চেক করার Route
@@ -39,6 +40,37 @@ Route::post('/check-user-blocked', function (Request $request) {
 | contains the "web" middleware group. Now create something great!
 |
 */
+
+
+Route::get('/test-slack', function () {
+    try {
+        $order = Order::latest()->first();
+        if ($order) {
+            $order->notify(new \App\Notifications\OrderCreatedSlackNotification($order));
+            return 'Slack notification sent successfully!';
+        }
+        return 'No order found to test.';
+    } catch (\Exception $e) {
+        return 'Error: ' . $e->getMessage();
+    }
+});
+
+Route::get('/test-broadcast', function () {
+    $order = Order::latest()->first();
+
+    if ($order) {
+        broadcast(new \App\Events\OrderCreatedBroadcast($order));
+        broadcast(new \App\Events\AdminNotification(
+            "Test Notification: New order created!",
+            'success',
+            ['order_id' => $order->order_id]
+        ));
+
+        return 'Broadcast sent! Check your browser.';
+    }
+
+    return 'No order found.';
+});
 
 Route::get('/test-confirmation-fix', function () {
     $service = new \App\Services\SalesConfirmationService();

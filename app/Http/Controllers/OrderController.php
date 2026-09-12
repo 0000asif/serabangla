@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\AdminNotification;
+use App\Events\OrderCreatedBroadcast;
+use App\Events\UserNotification;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Http\Request;
@@ -19,10 +22,17 @@ use Maatwebsite\Excel\Facades\Excel;
 use App\Services\IpBlockingService;
 use App\Models\BlockedIp;
 use App\Models\Customer;
-
+use App\Notifications\OrderCreatedSlackNotification;
+use App\Services\SlackNotificationService;
 
 class OrderController extends Controller
 {
+    protected $slackService;
+
+    public function __construct(SlackNotificationService $slackService)
+    {
+        $this->slackService = $slackService;
+    }
 
     public function store(Request $request)
     {
@@ -139,11 +149,81 @@ class OrderController extends Controller
 
 
 
-            SendSalesConfirmationJob::dispatch($order)
-                ->delay(now()->addSeconds(20));
+            // SendSalesConfirmationJob::dispatch($order)
+            //     ->delay(now()->addSeconds(20));
 
-            CheckCourierJob::dispatch($order)
-                ->delay(now()->addSeconds(5));
+            // CheckCourierJob::dispatch($order)
+            //     ->delay(now()->addSeconds(5));
+
+
+            // 🔔 SEND SLACK NOTIFICATION
+            // try {
+            //     // Send notification to Slack
+            //     $order->notify(new OrderCreatedSlackNotification($order));
+            //     Log::info('Slack notification sent for order: ' . $order->order_id);
+            // } catch (\Exception $e) {
+            //     // Log error but don't fail the order
+            //     Log::error('Slack notification failed: ' . $e->getMessage());
+            // }
+
+
+
+
+
+
+            // 1. Broadcast to Admin Channel
+            broadcast(new OrderCreatedBroadcast($order))->toOthers();
+
+            // 2. Send Admin Notification (with different message)
+            broadcast(new AdminNotification(
+                "🛒 New Order #{$order->order_id} from {$order->customer_name}",
+                'success',
+                [
+                    'order_id' => $order->order_id,
+                    'total' => $order->total,
+                    'customer' => $order->customer_name,
+                    'phone' => $order->customer_phone,
+                ],
+                '🛒'
+            ))->toOthers();
+
+            // 3. If high value order, send warning notification
+            if ($order->total > 5000) {
+                broadcast(new AdminNotification(
+                    "⚠️ High Value Order Alert! #{$order->order_id} - {$order->total} BDT",
+                    'warning',
+                    [
+                        'order_id' => $order->order_id,
+                        'total' => $order->total,
+                        'customer' => $order->customer_name,
+                    ],
+                    '💰'
+                ))->toOthers();
+            }
+
+            // 4. Send notification to user (if authenticated)
+            if (auth()->check()) {
+                broadcast(new UserNotification(
+                    auth()->user(),
+                    "✅ Your order #{$order->order_id} has been placed successfully!",
+                    $order->order_id,
+                    'order_confirmation'
+                ))->toOthers();
+            }
+
+            // Send Slack notification
+            $this->slackService->sendOrderNotification($order);
+
+            // Optional: Send additional alert for high-value orders
+            if ($order->total > 5000) {
+                $this->slackService->sendCustomMessage(
+                    "⚠️ *High Value Order Alert!*\nOrder #{$order->order_id} - Total: {$order->total} BDT",
+                    [
+                        'Customer' => $order->customer_name,
+                        'Phone' => $order->customer_phone,
+                    ]
+                );
+            }
 
             // ✅ Check if AJAX request
             if ($request->ajax() || $request->wantsJson()) {
@@ -169,6 +249,16 @@ class OrderController extends Controller
 
             return redirect()->back()->with('error', 'Order creation failed. Please try again.');
         }
+    }
+
+    // Method to mark notification as read
+    public function markNotificationRead($notificationId)
+    {
+        $notification = auth()->user()->notifications()->find($notificationId);
+        if ($notification) {
+            $notification->markAsRead();
+        }
+        return response()->json(['success' => true]);
     }
 
     /**
