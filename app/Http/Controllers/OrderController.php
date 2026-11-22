@@ -552,6 +552,7 @@ class OrderController extends Controller
     {
         $order = Order::with('gift')->findOrFail($id);
         $gifts = Gift::all();
+        
         return view('admin.orders.show', compact('order', 'gifts'));
     }
 
