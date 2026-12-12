@@ -119,10 +119,9 @@
         </div>
 
         <div class="card-body">
-            @include('components.alert')
-
+        @include('components.alert')
             <div class="table-responsive">
-                <table class="table table-bordered w-100" id="dt-responsive">
+                <table class="table table-bordered w-100">
                     <thead class="thead-light">
                         <tr>
                             <th>SL</th>
@@ -406,6 +405,10 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+            
+            <div class="d-flex justify-content-center mt-3">
+                {{ $orders->appends(request()->query())->onEachSide(1)->links('pagination::bootstrap-4') }}
             </div>
         </div>
     </div>
